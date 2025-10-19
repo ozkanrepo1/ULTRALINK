@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4A90E2;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#2E5C8A;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="#1A3A52" opacity="0.1"/>
+  <path d="M128 40 L145 50 L155 40 L165 50 L175 45 L180 60 L195 60 L195 75 L210 80 L205 95 L215 105 L205 115 L210 130 L195 135 L195 150 L180 150 L175 165 L165 160 L155 170 L145 160 L128 170 L111 160 L101 170 L91 160 L81 165 L76 150 L61 150 L61 135 L46 130 L51 115 L41 105 L51 95 L46 80 L61 75 L61 60 L76 60 L81 45 L91 50 L101 40 L111 50 Z" fill="url(#blueGrad)" stroke="#2E5C8A" stroke-width="2"/>
+  <circle cx="128" cy="128" r="45" fill="#F5F5F5" stroke="#2E5C8A" stroke-width="3"/>
+  <circle cx="128" cy="128" r="20" fill="#2E5C8A"/>
+  <g transform="translate(128, 128) rotate(-25)">
+    <rect x="-6" y="-55" width="12" height="70" fill="#E8E8E8" stroke="#666" stroke-width="2" rx="3"/>
+    <rect x="-10" y="-60" width="20" height="12" fill="#E8E8E8" stroke="#666" stroke-width="2" rx="2"/>
+    <rect x="-10" y="10" width="20" height="12" fill="#E8E8E8" stroke="#666" stroke-width="2" rx="2"/>
+  </g>
+  <g transform="translate(128, 128) rotate(35)">
+    <rect x="-4" y="-50" width="8" height="65" fill="#C0C0C0" stroke="#555" stroke-width="2" rx="2"/>
+    <circle cx="0" cy="-52" r="8" fill="#C0C0C0" stroke="#555" stroke-width="2"/>
+    <circle cx="0" cy="15" r="6" fill="#C0C0C0" stroke="#555" stroke-width="2"/>
+  </g>
+</svg>

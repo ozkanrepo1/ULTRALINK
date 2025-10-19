@@ -1,0 +1,542 @@
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/bakim_kalibrasyon_yonetim/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  password   String
+  firstName  String
+  lastName   String
+  role       String   @default("user") // user, technician, manager, admin
+  department String?
+  phone      String?
+  isActive   Boolean  @default(true)
+  permissions Json?   // Module-based permissions
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  accounts   Account[]
+  sessions   Session[]
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Machine {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  type              String?
+  manufacturer      String?
+  model             String?
+  serialNo          String?
+  purchaseDate      DateTime?
+  warrantyEndDate   DateTime?
+  location          String?
+  technicalSpecs    String?
+  notes             String?
+  status            String   @default("active")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  maintenancePlans   MaintenancePlan[]
+  maintenanceRecords MaintenanceRecord[]
+
+  @@map("machines")
+}
+
+model Device {
+  id                   String   @id @default(cuid())
+  code                 String   @unique
+  name                 String
+  type                 String?
+  manufacturer         String?
+  model                String?
+  serialNo             String?
+  measurementRange     String?
+  precision            String?
+  calibrationPeriod    Int      @default(6) // months
+  lastCalibrationDate  DateTime?
+  nextCalibrationDate  DateTime?
+  usageLocation        String?
+  responsiblePerson    String?
+  notes                String?
+  status               String   @default("active")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  calibrationRecords CalibrationRecord[]
+
+  @@map("devices")
+}
+
+model MaintenanceChecklist {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  items       Json     // Array of checklist items
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  maintenancePlans MaintenancePlan[]
+
+  @@map("maintenance_checklists")
+}
+
+model MaintenancePlan {
+  id               String   @id @default(cuid())
+  machineId        String
+  planName         String
+  intervalType     String   // daily, weekly, monthly, yearly
+  intervalValue    Int
+  responsiblePerson String?
+  checklistId      String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  machine              Machine               @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  checklist            MaintenanceChecklist? @relation(fields: [checklistId], references: [id])
+  maintenanceRecords   MaintenanceRecord[]
+
+  @@map("maintenance_plans")
+}
+
+model MaintenanceRecord {
+  id             String    @id @default(cuid())
+  machineId      String
+  planId         String?
+  scheduledDate  DateTime
+  completedDate  DateTime?
+  performedBy    String?
+  maintenanceType String?
+  notes          String?
+  status         String    @default("scheduled") // scheduled, completed, overdue, cancelled
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  machine Machine          @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  plan    MaintenancePlan? @relation(fields: [planId], references: [id])
+
+  @@map("maintenance_records")
+}
+
+model CalibrationRecord {
+  id                    String    @id @default(cuid())
+  deviceId              String
+  calibrationDate       DateTime
+  nextCalibrationDate   DateTime
+  result                String?   // pass, fail, conditional
+  certificateUrl        String?   // S3 key for uploaded certificate
+  provider              String?   // calibration service provider
+  notes                 String?
+  status                String    @default("completed") // completed, scheduled, overdue
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("calibration_records")
+}
+
+// Document Management Models
+model Document {
+  id              String   @id @default(cuid())
+  documentNo      String   @unique
+  title           String
+  type            String   // procedure, instruction, form, report, technical_spec
+  category        String?  // quality, safety, technical, operational
+  version         String   @default("1.0")
+  revisionDate    DateTime
+  nextReviewDate  DateTime?
+  status          String   @default("draft") // draft, active, under_review, obsolete
+  department      String?
+  responsiblePerson String?
+  approver        String?
+  fileUrl         String?  // S3 key
+  description     String?
+  tags            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  revisions DocumentRevision[]
+
+  @@map("documents")
+}
+
+model DocumentRevision {
+  id           String   @id @default(cuid())
+  documentId   String
+  version      String
+  revisionDate DateTime
+  changes      String?
+  revisedBy    String?
+  fileUrl      String?
+  createdAt    DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("document_revisions")
+}
+
+// Action Management Models
+model Action {
+  id             String    @id @default(cuid())
+  actionNo       String    @unique
+  title          String
+  description    String?
+  type           String    // corrective, preventive, improvement
+  priority       String    @default("medium") // low, medium, high, critical
+  source         String?   // audit, capa, incident, customer_complaint
+  sourceRef      String?
+  assignedTo     String
+  department     String?
+  dueDate        DateTime
+  completedDate  DateTime?
+  status         String    @default("open") // open, in_progress, completed, overdue, cancelled
+  rootCause      String?
+  solution       String?
+  verification   String?
+  effectiveness  String?   // effective, not_effective, pending
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  comments ActionComment[]
+
+  @@map("actions")
+}
+
+model ActionComment {
+  id         String   @id @default(cuid())
+  actionId   String
+  comment    String
+  author     String
+  createdAt  DateTime @default(now())
+
+  action Action @relation(fields: [actionId], references: [id], onDelete: Cascade)
+
+  @@map("action_comments")
+}
+
+// Procurement & Supplier Management Models
+model Supplier {
+  id              String   @id @default(cuid())
+  code            String   @unique
+  name            String
+  type            String?  // manufacturer, distributor, service_provider
+  contactPerson   String?
+  email           String?
+  phone           String?
+  address         String?
+  taxNo           String?
+  rating          Float?   @default(0)
+  status          String   @default("active") // active, inactive, suspended
+  products        String?  // Comma-separated or JSON
+  certifications  String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  evaluations SupplierEvaluation[]
+  orders      PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model SupplierEvaluation {
+  id              String   @id @default(cuid())
+  supplierId      String
+  evaluationDate  DateTime
+  qualityScore    Float
+  deliveryScore   Float
+  priceScore      Float
+  serviceScore    Float
+  overallScore    Float
+  evaluatedBy     String
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@map("supplier_evaluations")
+}
+
+model PurchaseOrder {
+  id              String    @id @default(cuid())
+  orderNo         String    @unique
+  supplierId      String
+  orderDate       DateTime
+  expectedDate    DateTime?
+  deliveredDate   DateTime?
+  status          String    @default("pending") // pending, approved, ordered, received, cancelled
+  totalAmount     Float?
+  currency        String    @default("TRY")
+  items           Json      // Array of order items
+  requestedBy     String
+  approvedBy      String?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@map("purchase_orders")
+}
+
+// Training Module Models
+model TrainingCourse {
+  id              String   @id @default(cuid())
+  courseCode      String   @unique
+  title           String
+  description     String?
+  type            String   // online, classroom, on_the_job, certification
+  category        String?  // technical, safety, quality, management
+  duration        Int?     // in hours
+  validityPeriod  Int?     // in months
+  instructor      String?
+  materialUrl     String?  // S3 key
+  status          String   @default("active") // active, inactive, archived
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  assignments TrainingAssignment[]
+
+  @@map("training_courses")
+}
+
+model TrainingAssignment {
+  id              String    @id @default(cuid())
+  courseId        String
+  employeeName    String
+  department      String?
+  assignedDate    DateTime
+  dueDate         DateTime?
+  completedDate   DateTime?
+  score           Float?
+  status          String    @default("assigned") // assigned, in_progress, completed, expired
+  certificateUrl  String?   // S3 key
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  course TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("training_assignments")
+}
+
+// Quality Management Models
+model InternalAudit {
+  id              String    @id @default(cuid())
+  auditNo         String    @unique
+  auditType       String    // process, product, system
+  auditScope      String
+  department      String?
+  auditDate       DateTime
+  leadAuditor     String
+  auditTeam       String?
+  status          String    @default("planned") // planned, in_progress, completed, reported
+  findings        Json?     // Array of findings
+  reportUrl       String?   // S3 key
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("internal_audits")
+}
+
+model CAPA {
+  id                String    @id @default(cuid())
+  capaNo            String    @unique
+  type              String    // corrective, preventive
+  title             String
+  description       String
+  source            String?   // audit, customer_complaint, internal_finding
+  sourceRef         String?
+  department        String?
+  identifiedDate    DateTime
+  targetDate        DateTime
+  completedDate     DateTime?
+  status            String    @default("open") // open, analysis, action, verification, closed
+  rootCause         String?
+  correctiveAction  String?
+  preventiveAction  String?
+  responsiblePerson String
+  verificationMethod String?
+  verificationDate  DateTime?
+  effectiveness     String?   // effective, not_effective, pending
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("capas")
+}
+
+model RiskAssessment {
+  id              String   @id @default(cuid())
+  riskNo          String   @unique
+  title           String
+  process         String?
+  department      String?
+  riskCategory    String?  // operational, financial, compliance, safety
+  description     String
+  probability     Int      // 1-5
+  severity        Int      // 1-5
+  riskScore       Int      // probability * severity
+  riskLevel       String   // low, medium, high, critical
+  mitigation      String?
+  responsiblePerson String?
+  reviewDate      DateTime?
+  status          String   @default("active") // active, mitigated, closed
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("risk_assessments")
+}
+
+model ChangeRequest {
+  id              String    @id @default(cuid())
+  changeNo        String    @unique
+  title           String
+  type            String    // process, product, system, document
+  description     String
+  justification   String?
+  impact          String?
+  department      String?
+  requestedBy     String
+  requestDate     DateTime
+  implementDate   DateTime?
+  status          String    @default("pending") // pending, approved, rejected, implemented
+  approver        String?
+  approvalDate    DateTime?
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("change_requests")
+}
+
+// Notification System
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  message     String
+  type        String   // info, warning, error, success, reminder
+  category    String?  // maintenance, calibration, action, document, etc.
+  link        String?  // Link to related item
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// Activity Log for Audit Trail
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String
+  action      String   // create, update, delete, approve, reject
+  module      String   // machine, device, maintenance, etc.
+  entityId    String?  // ID of the affected entity
+  entityType  String?  // Type of entity
+  description String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("activity_logs")
+  @@index([userId])
+  @@index([module])
+}
+
+// Approval Workflow
+model ApprovalRequest {
+  id              String    @id @default(cuid())
+  requestType     String    // document, action, purchase_order, change_request
+  entityId        String    // ID of the entity requiring approval
+  requestedBy     String
+  approver        String
+  status          String    @default("pending") // pending, approved, rejected
+  priority        String    @default("normal") // low, normal, high, urgent
+  comments        String?
+  approvedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("approval_requests")
+}
+
+// System Settings
+model SystemSettings {
+  id                          String   @id @default(cuid())
+  key                         String   @unique
+  value                       String
+  category                    String?  // notification, email, general, etc.
+  description                 String?
+  updatedAt                   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+// Report Templates
+model ReportTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // maintenance, calibration, quality, etc.
+  description String?
+  config      Json     // Report configuration (columns, filters, etc.)
+  isPublic    Boolean  @default(false)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("report_templates")
+}
